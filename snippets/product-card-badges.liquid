@@ -15,8 +15,12 @@
     --badge-font-family: var(--font-{{ settings.badge_font_family }}--family); --badge-font-weight: var(--font-{{ settings.badge_font_family }}--weight); --badge-text-transform: {{ settings.badge_text_transform }};
   "
 >
-  {%- comment -%} CENA: red "NN% OFF" square for sales; sold-out products get the GONE overlay below instead {%- endcomment -%}
-  {%- render 'sale-badge', product: product, class: 'sale-badge--static' -%}
+  {%- comment -%} sold-out products get the GONE veil below instead of a badge {%- endcomment -%}
+  {%- if product.available and product.compare_at_price > product.price -%}
+    <div class="product-badges__badge product-badges__badge--rectangle color-{{ settings.badge_sale_color_scheme }}">
+      {{ 'content.product_badge_sale' | t }}
+    </div>
+  {%- endif -%}
 </div>
 {%- render 'gone-overlay', product: product -%}
 
