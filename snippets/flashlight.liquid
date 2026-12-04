@@ -3,7 +3,9 @@
   - Desktop: the torch follows the cursor. Touch: it follows the finger while dragging and stays for 4 s; at rest it sits in the middle of the screen, level with the email block.
   - The torch lens carries a "sticker" (CENA logo / KEEP CENA A SECRET) and, now and then, the batteries fail:
     the light stutters, sags or blacks out, and the sticker swaps.
-  - Everything stays in the HTML (only hidden by darkness), so the form keeps working without JS and for screen readers.
+  - The torch lights the background photo (layout/password.liquid, random on every visit): the canvas sits between
+    the photo and the page content, so the text and fields always stay on top and readable; whatever block the beam
+    lights up turns black. Without JS the page is simply black with the form, which keeps working.
   - Flicker is limited to 3 dips per second and is switched off for visitors who ask for reduced motion.
 {%- endcomment -%}
 
@@ -26,11 +28,14 @@
     width: 100vw;
     height: 100vh;
     height: 100dvh;
-    z-index: 60;
+    z-index: -1; /* above the background photo (-5), under the text and fields */
     pointer-events: none;
   }
-  .cena-torch-on body {
+  .cena-torch-on {
     background: #000;
+  }
+  .cena-torch-on body {
+    background: transparent; /* the black sits on <html>, so the background photo (z-index -5) shows above it */
     cursor: none;
     touch-action: pinch-zoom; /* a finger drags the torch instead of scrolling the page */
     -webkit-user-select: none;
@@ -54,15 +59,40 @@
       cursor: auto;
     }
   }
-  /* the password dialog sits above the darkness, with a normal cursor; after a wrong password Shopify reloads the
-     page with the dialog already open (not modal), so it is lifted above the torch canvas here */
-  .cena-torch-on .password-dialog {
-    cursor: auto;
-  }
-  .cena-torch-on .password-dialog[open] {
+  /* background photo (layout/password.liquid): always under a layer of black, brighter where the torch shines */
+  .password-bg {
     position: fixed;
     inset: 0;
-    z-index: 70;
+    z-index: -5;
+    background: #000;
+    pointer-events: none;
+  }
+  .password-bg__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    opacity: 0.85;
+  }
+  @media screen and (max-width: 749px) {
+    .password-bg__img {
+      object-position: var(--focus-x, 50%) center;
+    }
+  }
+  .password-main-content .section-background {
+    display: none;
+  }
+  /* whatever the torch lights up turns black, so it stays readable in the beam */
+  .cena-torch-on .section-content-wrapper > * {
+    transition: color 0.25s ease;
+  }
+  .cena-torch-on .section-content-wrapper > .is-lit {
+    --color-foreground: rgb(0 0 0);
+    --color-foreground-rgb: 0 0 0;
+    --color-input-text: rgb(0 0 0);
+    --color-input-text-rgb: 0 0 0;
+    --color-input-border: rgb(0 0 0);
+    color: #000;
   }
   /* the email block sits in the exact middle of the screen; the footer link is pinned to the bottom */
   .cena-torch-on,
@@ -96,7 +126,7 @@
     const coarse = window.matchMedia('(hover: none), (pointer: coarse)').matches;
     root.classList.add('cena-torch-on');
 
-    const DARKNESS = 0.965; // how much of the page is hidden away from the light (almost everything)
+    const DARKNESS = 0.8; // how much of the page is hidden away from the light (the background photo still shows through)
     const rand = (a, b) => a + Math.random() * (b - a);
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -296,9 +326,9 @@
         ty = mouse.y;
         rate = 65;
       } else {
-        // resting position: the middle of the screen, level with the email block (slow hand-held drift)
+        // resting position: the middle of the screen, just above the text and email block (slow hand-held drift)
         tx = W / 2 + Math.sin(now / 1700) * 7;
-        ty = clamp(box.cy, rd, H - rd) + Math.cos(now / 2300) * 4;
+        ty = clamp(box.top - rd * 1.25, rd, H - rd) + Math.cos(now / 2300) * 4;
         rate = 120;
       }
       const follow = 1 - Math.exp(-dt / rate);
@@ -316,6 +346,21 @@
       const active = document.activeElement;
       const focusUi = active && active.matches && active.matches('input, button, select, textarea') ? active : null;
       const lr = rd; // the lens keeps the same size everywhere, also over the form
+
+      // content under the light turns black (CSS: .is-lit) so it stays readable in the beam
+      const litWrap = document.querySelector('.section-content-wrapper');
+      if (litWrap) {
+        for (const el of litWrap.children) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          const left = r.left + r.width * 0.3;
+          const right = r.right - r.width * 0.3;
+          const d = Math.hypot(Math.max(left - lx, 0, lx - right), Math.max(r.top - ly, 0, ly - r.bottom));
+          const was = el.classList.contains('is-lit');
+          const lit = I > 0.35 && d < rd * (was ? 1.6 : 1.3);
+          if (lit !== was) el.classList.toggle('is-lit', lit);
+        }
+      }
 
       // ---- paint ----
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -347,8 +392,8 @@
       // 2. a faint haze so the beam itself is visible on the black page
       ctx.globalCompositeOperation = 'lighter';
       const haze = ctx.createRadialGradient(bx, by, 0, bx, by, R);
-      haze.addColorStop(0, 'rgba(255,246,226,' + 0.11 * I + ')');
-      haze.addColorStop(0.5, 'rgba(255,246,226,' + 0.04 * I + ')');
+      haze.addColorStop(0, 'rgba(255,246,226,' + 0.08 * I + ')');
+      haze.addColorStop(0.5, 'rgba(255,246,226,' + 0.03 * I + ')');
       haze.addColorStop(1, 'rgba(255,246,226,0)');
       ctx.fillStyle = haze;
       ctx.fillRect(bx - R, by - R, R * 2, R * 2);
@@ -360,7 +405,7 @@
         const sx = i / 18;
         const t = clamp((sx - 0.05) / 0.95, 0, 1);
         const f = Math.pow(1 - t * t * (3 - 2 * t), 2); // smooth fall-off, no visible edge
-        glow.addColorStop(sx, 'rgba(255,253,246,' + (0.8 * f * I).toFixed(4) + ')');
+        glow.addColorStop(sx, 'rgba(255,253,246,' + (0.55 * f * I).toFixed(4) + ')');
       }
       ctx.fillStyle = glow;
       ctx.fillRect(lx - G, ly - G, G * 2, G * 2);
@@ -401,7 +446,7 @@
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 1;
         const wash = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 1.3);
-        wash.addColorStop(0, 'rgba(255,255,255,' + 0.22 * I * fade + ')');
+        wash.addColorStop(0, 'rgba(255,255,255,' + 0.15 * I * fade + ')');
         wash.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = wash;
         ctx.fillRect(lx - lr * 1.3, ly - lr * 1.3, lr * 2.6, lr * 2.6);
