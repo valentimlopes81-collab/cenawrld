@@ -1,83 +1,86 @@
-<div class="banner-container"
-     style="background-image: url({{ section.settings.banner_image | image_url: width: 2000 }});"
-     data-desktop="{{ section.settings.banner_image | image_url: width: 2000 }}"
-     data-mobile="{{ section.settings.banner_image_mobile | image_url: width: 1000 }}">
+{%- comment -%}
+  Homepage banner. Desktop: assets/banner-desktop.jpg over the whole first screen. Mobile: assets/banner-mobile.jpg
+  (portrait photo). On top of it, the CENA logo made of glass (assets/glass-logo.js): it bends the photo behind it,
+  follows the mouse / a finger and now and then moves on its own. Without WebGL the plain photo is shown.
+{%- endcomment -%}
+{%- liquid
+  assign desktop_bg = 'banner-desktop.jpg' | asset_url
+  assign mobile_bg = 'banner-mobile.jpg' | asset_url
+-%}
+<div
+  class="banner-container"
+  style="background-image: url({{ section.settings.banner_image | image_url: width: 2000 }});"
+  {% if section.settings.glass_logo %}
+    data-glass-logo
+    data-bg-desktop="{{ desktop_bg }}"
+    data-bg-mobile="{{ mobile_bg }}"
+    data-bg-pos-desktop="50% 50%"
+    data-bg-pos-mobile="60% 50%"
+    data-mask="{{ 'cena-glass-mask.png' | asset_url }}"
+    data-size-desktop="{{ section.settings.glass_size_desktop }}"
+    data-size-mobile="{{ section.settings.glass_size_mobile }}"
+  {% endif %}
+>
+  {%- if section.settings.glass_logo -%}
+    <canvas
+      class="banner-glass"
+      aria-hidden="true"
+    ></canvas>
+  {%- endif -%}
 </div>
+{%- if section.settings.glass_logo -%}
+  <script
+    src="{{ 'glass-logo.js' | asset_url }}"
+    defer
+  ></script>
+{%- endif -%}
 
 <style>
-.banner-container {
-  position: relative;
-  width: 100%;
-  min-height: 500px; /* desktop height */
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-
-/* Desktop: the photo fills the whole first screen (the header floats on top of it) */
-@media (min-width: 769px) {
   .banner-container {
-    min-height: 100vh;
-    min-height: 100svh;
-    /* Desktop photo (mobile keeps the photo chosen in the theme editor) */
-    background-image: url('{{ 'banner-desktop.jpg' | asset_url }}') !important;
-  }
-}
-
-/* Links pinned to the bottom */
-.banner-links {
-  position: absolute;
-  bottom: 30px; /* distance from the bottom of the image */
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 0 40px;
-}
-
-.banner-links a {
-  font-weight: bold;
-  font-size: 18px;
-  color: white; /* change if the image is light */
-  text-decoration: none;
-  border-bottom: 2px solid white;
-  transition: 0.3s;
-}
-
-.banner-links a:hover {
-  opacity: 0.7;
-}
-
-/* Mobile adjustments */
-@media (max-width: 768px) {
-  .banner-container {
-    /* same photo as desktop, cropped to the portrait frame and centred on the print on the hoodie */
-    background-image: url('{{ 'banner-desktop.jpg' | asset_url }}') !important;
-    background-position: 35.5% center !important;
-    min-height: auto; /* let the image control the height */
-    aspect-ratio: 9/16; /* keeps a vertical stories-like ratio */
-    background-color: black;
-    background-image: url('{{ section.settings.banner_image_mobile | image_url: width: 1000 }}');
+    position: relative;
+    width: 100%;
+    min-height: 500px;
+    overflow: hidden;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    touch-action: pan-y; /* sideways drags move the glass logo, vertical swipes still scroll */
   }
 
-  .banner-links {
-    bottom: 20px;
-    padding: 0 20px;
+  /* Desktop: the photo fills the whole first screen (the header floats on top of it) */
+  @media (min-width: 769px) {
+    .banner-container {
+      min-height: 100vh;
+      min-height: 100svh;
+      background-image: url('{{ desktop_bg }}') !important;
+    }
   }
 
-  .banner-links a {
-    font-size: 16px;
-  }
-}
-  .banner-links {
-    bottom: 20px; /* moves up slightly on mobile */
-    padding: 0 20px;
+  /* Mobile: portrait photo, stories-like frame */
+  @media (max-width: 768px) {
+    .banner-container {
+      min-height: auto;
+      aspect-ratio: 9 / 16;
+      background-color: #000;
+      background-image: url('{{ mobile_bg }}') !important;
+      background-position: 60% center !important;
+    }
   }
 
-  .banner-links a {
-    font-size: 16px;
+  .banner-glass {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s ease;
   }
-}
+
+  .banner-glass.is-ready {
+    opacity: 1;
+  }
 </style>
 
 {% schema %}
@@ -93,6 +96,38 @@
       "type": "image_picker",
       "id": "banner_image_mobile",
       "label": "Banner Image (Mobile)"
+    },
+    {
+      "type": "header",
+      "content": "Glass logo"
+    },
+    {
+      "type": "checkbox",
+      "id": "glass_logo",
+      "label": "Show the glass CENA logo",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "glass_size_desktop",
+      "label": "Logo width on desktop",
+      "min": 12,
+      "max": 50,
+      "step": 1,
+      "unit": "%",
+      "default": 24,
+      "visible_if": "{{ section.settings.glass_logo }}"
+    },
+    {
+      "type": "range",
+      "id": "glass_size_mobile",
+      "label": "Logo width on mobile",
+      "min": 30,
+      "max": 90,
+      "step": 2,
+      "unit": "%",
+      "default": 56,
+      "visible_if": "{{ section.settings.glass_logo }}"
     }
   ],
   "presets": [
