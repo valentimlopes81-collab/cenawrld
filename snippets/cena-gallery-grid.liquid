@@ -80,7 +80,7 @@
     window.__cenaLightbox = true;
 
     // the photo opened big: a swipeable / scrollable strip of all the gallery's photos, closed with a thin X
-    let box, track, items = [], index = 0, lastFocus = null, wheelLock = 0;
+    let box, track, items = [], index = 0, lastFocus = null;
 
     const build = () => {
       box = document.createElement('div');
@@ -113,19 +113,6 @@
           });
         },
         { passive: true }
-      );
-      // mouse wheel / vertical trackpad scroll also moves to the next or previous photo
-      track.addEventListener(
-        'wheel',
-        (e) => {
-          if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-          e.preventDefault();
-          const now = Date.now();
-          if (now < wheelLock || Math.abs(e.deltaY) < 8) return;
-          wheelLock = now + 450;
-          go(e.deltaY > 0 ? 1 : -1);
-        },
-        { passive: false }
       );
     };
 
