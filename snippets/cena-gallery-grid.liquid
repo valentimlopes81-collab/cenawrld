@@ -1,7 +1,7 @@
 {%- doc -%}
   The brand's camera roll, split in EVENTS / COMMUNITY / BTS. Each group is a small title on a thin line, followed by
-  the photos in their own shape (masonry columns). Tapping a photo opens it big: swipe / scroll to the next one,
-  a thin X (or Esc) closes it.
+  the photos in their own shape (masonry columns). Tapping a photo opens it big: swipe to the next one (arrow keys on
+  desktop), a thin X (or Esc) closes it.
   The photos come from the Gallery page's metafields (Settings > Custom data > Pages, type "List of files"):
   custom.gallery_events, custom.gallery_community, custom.gallery_bts. Videos are shown too (muted, looping).
 
@@ -36,6 +36,13 @@
         </h2>
         <div class="cena-gallery__grid">
           {%- for file in files -%}
+            {%- liquid
+              # the first photos of the first group load straight away, the rest a couple of screens ahead (script)
+              assign photo_loading = 'lazy'
+              if shown == 1 and forloop.index <= 8
+                assign photo_loading = 'eager'
+              endif
+            -%}
             <figure class="cena-gallery__item">
               {%- if file.media_type == 'video' -%}
                 {{ file | video_tag: autoplay: true, loop: true, muted: true, playsinline: true, controls: false, preload: 'none' }}
@@ -49,14 +56,14 @@
                 <button
                   type="button"
                   class="cena-gallery__open"
-                  data-full="{{ img_source | image_url: width: 2400 }}"
+                  data-srcset="{{ img_source | image_url: width: 800 }} 800w, {{ img_source | image_url: width: 1200 }} 1200w, {{ img_source | image_url: width: 1600 }} 1600w, {{ img_source | image_url: width: 2400 }} 2400w"
                   aria-label="{{ file.alt | default: title | escape }}"
                 >
                   {{
                     img_source
                     | image_url: width: 1200
                     | image_tag:
-                      loading: 'lazy',
+                      loading: photo_loading,
                       widths: '400, 600, 800, 1200',
                       sizes: '(min-width: 1100px) 25vw, (min-width: 750px) 33vw, 50vw',
                       alt: file.alt
@@ -79,7 +86,7 @@
     if (window.__cenaLightbox) return;
     window.__cenaLightbox = true;
 
-    // the photo opened big: a swipeable / scrollable strip of all the gallery's photos, closed with a thin X
+    // the photo opened big: a swipeable strip of all the gallery's photos, closed with a thin X
     let box, track, items = [], index = 0, lastFocus = null;
 
     const build = () => {
@@ -116,12 +123,27 @@
       );
     };
 
+    // each photo shows its (already loaded) thumbnail at once and switches to the sharp version when it has arrived;
+    // the two photos on each side are fetched ahead
     const load = () => {
-      [index - 1, index, index + 1].forEach((i) => {
+      for (let i = index - 2; i <= index + 2; i++) {
         const slide = track.children[i];
         const img = slide && slide.querySelector('img');
-        if (img && !img.getAttribute('src')) img.src = img.dataset.src;
-      });
+        if (!img || img.dataset.started) continue;
+        img.dataset.started = '1';
+        const thumb = items[i].querySelector('img');
+        if (thumb) img.src = thumb.currentSrc || thumb.src;
+        const full = new Image();
+        full.sizes = '100vw';
+        full.srcset = img.dataset.srcset;
+        full.decode().then(
+          () => {
+            img.sizes = '100vw';
+            img.srcset = img.dataset.srcset;
+          },
+          () => {}
+        );
+      }
     };
 
     const go = (step) => {
@@ -142,7 +164,7 @@
         const img = document.createElement('img');
         img.className = 'cena-lightbox__img';
         img.alt = item.querySelector('img') ? item.querySelector('img').alt : '';
-        img.dataset.src = item.dataset.full;
+        img.dataset.srcset = item.dataset.srcset;
         img.draggable = false;
         slide.appendChild(img);
         track.appendChild(slide);
@@ -168,6 +190,24 @@
       const btn = e.target.closest && e.target.closest('.cena-gallery__open');
       if (btn) open(btn);
     });
+
+    // grid: start loading photos well before they scroll into view
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.loading = 'eager';
+            io.unobserve(entry.target);
+          });
+        },
+        { rootMargin: '2000px 0px' }
+      );
+      const watch = () =>
+        document.querySelectorAll('.cena-gallery__item img[loading="lazy"]').forEach((img) => io.observe(img));
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
+      else watch();
+    }
     document.addEventListener(
       'keydown',
       (e) => {
