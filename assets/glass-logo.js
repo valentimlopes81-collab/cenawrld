@@ -1,12 +1,14 @@
 /**
  * CENA glass logo over the homepage banner (sections/banners-link.liquid).
  *
- * The "cena" wordmark is a block of glass (extruded, with chamfered edges) ray-marched in WebGL2 on top of the banner
- * photo: light goes in through the front, bends, leaves through the back and shows the photo shifted, with a little
- * colour fringing and reflections on the edges.
+ * The "cena" wordmark is a block of clear glass (extruded, with chamfered edges) ray-marched in WebGL2 on top of the
+ * banner photo: light goes in, crosses the glass, comes out and shows the photo bent and shifted. No reflections or
+ * shine: only the photo seen through it.
  * - At rest it faces the camera, centred: the photo behind it barely moves, so you hardly notice it.
- * - Mouse: it tilts towards the cursor; drag (mouse or finger) to swing it around. Vertical swipes still scroll.
- * - Now and then it swings on its own to hint that something is hiding there (not with reduced motion).
+ * - Mouse: it leans towards the cursor. Drag (mouse, or a sideways finger) to turn it all the way round (360°):
+ *   a flick keeps it spinning, then it finishes the turn and stops facing front. Vertical swipes still scroll.
+ * - Now and then it turns on its own (a full turn or a swing) to hint that something is hiding there
+ *   (not with reduced motion).
  * - Only draws while something moves, and not while the banner is off screen.
  * If WebGL2 (or an image) is not available the canvas is simply never shown: the banner stays as it was.
  */
@@ -51,7 +53,8 @@
   const float CHAMFER = 0.011; // width of the bevelled edge (letters are ~0.07 wide: keep a flat front face)
   const float CAM = 6.0;       // camera distance (far: almost flat at rest, so the side walls hide)
   const float BACK = 0.6;      // the photo sits this far behind the glass
-  const float AMP = 3.0;       // how far the photo is pushed around by the glass while it moves
+  const float AMP = 2.0;       // how far the photo is pushed around by the glass while it moves
+  const float IOR = 1.45;      // glass
 
   vec2 coverUV(vec2 px) {
     float s = max(uRes.x / uBgSize.x, uRes.y / uBgSize.y);
@@ -80,17 +83,25 @@
       map(p + e.yxy) - map(p - e.yxy),
       map(p + e.yyx) - map(p - e.yyx)));
   }
-  // where a ray that went through the glass meets the photo, as a pixel shift
-  vec2 shiftThrough(vec3 rd, vec3 n, vec3 pO, mat3 RT, vec3 q0, float ior) {
-    vec3 rt = refract(rd, n, 1.0 / ior);
-    if (dot(rt, rt) < 0.01) rt = reflect(rd, n);
+  // follow the light through the glass (in, across, out) and return where it meets the photo, as a pixel shift
+  vec2 shiftThrough(vec3 rd, vec3 n, vec3 pO, mat3 RT, vec3 q0) {
+    vec3 rt = refract(rd, n, 1.0 / IOR);
+    if (dot(rt, rt) < 0.01) return vec2(0.0);
     vec3 rtO = RT * rt;
-    float te = rtO.z < -0.02 ? (pO.z + THICK) / -rtO.z : 0.25;
-    te = min(te, 0.4);
-    vec3 eW = uRot * (pO + rtO * te) + uPos;
-    vec3 nb = uRot * vec3(0.0, 0.0, -1.0);
-    vec3 ro2 = refract(rt, -nb, ior);
-    if (dot(ro2, ro2) < 0.01) ro2 = reflect(rt, -nb);
+    // march inside the glass to the far surface
+    float t = 0.003;
+    vec3 e = pO + rtO * t;
+    for (int i = 0; i < 40; i++) {
+      e = pO + rtO * t;
+      float d = -map(e);
+      if (d < 0.0005) break;
+      t += max(d * 0.9, 0.0008);
+      if (t > 0.7) break;
+    }
+    vec3 nE = uRot * normalAt(e);
+    vec3 eW = uRot * e + uPos;
+    vec3 ro2 = refract(rt, -nE, IOR);
+    if (dot(ro2, ro2) < 0.01) ro2 = reflect(rt, -nE); // total internal reflection: it bounces back inside
     float tb = (eW.z + BACK) / max(-ro2.z, 0.08);
     vec3 q = eW + ro2 * tb;
     return vec2(q.x - q0.x, q0.y - q.y) * uScale * uPower * AMP;
@@ -150,19 +161,8 @@
     float tb0 = (ro.z + BACK) / -rd.z;
     vec3 q0 = ro + rd * tb0;
 
-    vec3 col = vec3(
-      bgAt(px + shiftThrough(rd, n, pO, RT, q0, 1.43)).r,
-      bgAt(px + shiftThrough(rd, n, pO, RT, q0, 1.45)).g,
-      bgAt(px + shiftThrough(rd, n, pO, RT, q0, 1.47)).b);
-
-    vec3 rr = reflect(rd, n);
-    float cosT = clamp(dot(-rd, n), 0.0, 1.0);
-    float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
-    vec3 refl = bgAt(px + vec2(rr.x, -rr.y) * uScale * 0.45) * 0.85 + 0.06;
-    vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
-    float spec = pow(max(dot(rr, L), 0.0), 90.0);
-    col = mix(col, refl, fres * (0.35 + 0.65 * uPower));
-    col += spec * 0.85 * uPower;
+    // clear glass: only the photo seen through it (no reflections, no shine, no colour fringes)
+    vec3 col = bgAt(px + shiftThrough(rd, n, pO, RT, q0));
 
     // at rest the glass is only a whisper; it comes through fully while it moves
     float vis = clamp(0.2 + 1.4 * uPower, 0.0, 1.0);
@@ -359,10 +359,16 @@
   };
 
   // ---------------------------------------------------------------- motion
+  // angles are free (full 360° turns); the logo always comes to rest facing front, on the nearest full turn
+  const TURN = Math.PI * 2;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // -pi..pi
   const S = { rx: 0, ry: 0, vx: 0, vy: 0, ox: 0, oy: 0, vox: 0, voy: 0, power: 0.06 };
-  const T = { rx: 0, ry: 0, ox: 0, oy: 0 };
+  const base = { rx: 0, ry: 0 }; // the full turn it rests on
+  const tilt = { rx: 0, ry: 0, ox: 0, oy: 0 }; // small lean towards the mouse
   let dragging = false;
+  let coasting = false;
   let hovering = false;
+  let spin = null; // a scripted full turn (idle hint)
   let last = { x: 0, y: 0, t: 0 };
   let lastInteraction = performance.now();
 
@@ -395,39 +401,49 @@
     const r = root.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
   };
+  // where a free spin stops: the next full turn in the direction it is going
+  const restAhead = (a, v) => {
+    if (Math.abs(v) < 0.6) return Math.round(a / TURN) * TURN;
+    return v > 0 ? Math.ceil(a / TURN - 0.02) * TURN : Math.floor(a / TURN + 0.02) * TURN;
+  };
+
   root.addEventListener('pointermove', (e) => {
     const p = pointerInfo(e);
     lastInteraction = performance.now();
     if (dragging) {
       const now = performance.now();
       const dt = Math.max(8, now - last.t) / 1000;
-      const dx = p.x - last.x;
-      const dy = p.y - last.y;
-      S.ry = clamp(S.ry + dx * 0.005, -0.95, 0.95);
-      S.rx = clamp(S.rx + dy * 0.005, -0.75, 0.75);
-      S.vy = clamp((dx * 0.005) / dt, -6, 6);
-      S.vx = clamp((dy * 0.005) / dt, -6, 6);
+      const k = 6.2 / Math.max(320, p.w); // a drag across the whole banner is about one full turn
+      const dx = (p.x - last.x) * k;
+      const dy = (p.y - last.y) * k;
+      S.ry += dx;
+      S.rx += dy;
+      S.vy = S.vy * 0.5 + (dx / dt) * 0.5;
+      S.vx = S.vx * 0.5 + (dy / dt) * 0.5;
       last = { x: p.x, y: p.y, t: now };
     } else if (e.pointerType === 'mouse') {
       hovering = true;
       const nx = clamp((p.x - p.w / 2) / (p.w / 2), -1, 1);
       const ny = clamp((p.y - p.h / 2) / (p.h / 2), -1, 1);
-      T.ry = nx * 0.55;
-      T.rx = ny * 0.42;
-      T.ox = nx * 0.05;
-      T.oy = -ny * 0.035;
+      tilt.ry = nx * 0.5;
+      tilt.rx = ny * 0.4;
+      tilt.ox = nx * 0.05;
+      tilt.oy = -ny * 0.035;
     }
     wake();
   });
   root.addEventListener('pointerleave', () => {
     hovering = false;
-    if (!dragging) T.rx = T.ry = T.ox = T.oy = 0;
+    tilt.rx = tilt.ry = tilt.ox = tilt.oy = 0;
     wake();
   });
   root.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = pointerInfo(e);
     dragging = true;
+    coasting = false;
+    spin = null;
+    S.vx = S.vy = 0;
     try {
       root.setPointerCapture(e.pointerId); // keep the drag even when the pointer leaves the banner
     } catch (err) {}
@@ -438,20 +454,34 @@
   const release = () => {
     if (!dragging) return;
     dragging = false;
-    if (!hovering) T.rx = T.ry = T.ox = T.oy = 0;
+    if (performance.now() - last.t > 90) S.vx = S.vy = 0; // held still before letting go
+    S.vx = clamp(S.vx, -25, 25);
+    S.vy = clamp(S.vy, -25, 25);
+    coasting = true;
     lastInteraction = performance.now();
     wake();
   };
   root.addEventListener('pointerup', release);
   root.addEventListener('pointercancel', release);
 
-  // the "it's alive" hint: a swing every few seconds while nobody plays with it
+  // the "it's alive" hint every few seconds while nobody plays with it: mostly a full turn, sometimes a swing
   let nextHint = performance.now() + 2500 + Math.random() * 2000;
   const hint = () => {
-    const sign = Math.random() < 0.5 ? -1 : 1;
-    S.vy += sign * (2.6 + Math.random() * 1.6);
-    S.vx += (Math.random() - 0.5) * 1.8;
-    S.vox += sign * 0.06;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    if (Math.random() < 0.65) {
+      spin = {
+        t0: performance.now(),
+        dur: 1900,
+        from: S.ry,
+        to: base.ry + dir * TURN,
+        x0: S.rx,
+        bump: (Math.random() - 0.5) * 0.5,
+      };
+    } else {
+      S.vy += dir * (2.6 + Math.random() * 1.6);
+      S.vx += (Math.random() - 0.5) * 1.8;
+    }
+    S.vox += dir * 0.05;
     wake();
   };
 
@@ -460,38 +490,77 @@
   let visible = true;
   let lastT = 0;
   let shown = false;
-  const step = (dt) => {
-    const k = 14;
-    const c = 4.2;
-    if (!dragging) {
-      S.vx += (k * (T.rx - S.rx) - c * S.vx) * dt;
-      S.vy += (k * (T.ry - S.ry) - c * S.vy) * dt;
-      S.rx += S.vx * dt;
-      S.ry += S.vy * dt;
+  const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const step = (dt, now) => {
+    if (spin) {
+      const u = clamp((now - spin.t0) / spin.dur, 0, 1);
+      const prev = S.ry;
+      S.ry = spin.from + (spin.to - spin.from) * ease(u);
+      S.rx = spin.x0 + spin.bump * Math.sin(Math.PI * u);
+      S.vy = (S.ry - prev) / dt;
+      if (u >= 1) {
+        base.ry = spin.to;
+        S.vy = 0;
+        spin = null;
+      }
+    } else if (!dragging) {
+      if (coasting) {
+        // a flick keeps it spinning for a while...
+        const f = Math.exp(-1.6 * dt);
+        S.vx *= f;
+        S.vy *= f;
+        S.rx += S.vx * dt;
+        S.ry += S.vy * dt;
+        // ...then it settles on the next full turn, facing front
+        if (Math.abs(S.vx) < 3 && Math.abs(S.vy) < 3) {
+          coasting = false;
+          base.ry = restAhead(S.ry, S.vy);
+          base.rx = restAhead(S.rx, S.vx);
+        }
+      } else {
+        const k = 12;
+        const c = 5;
+        S.vx += (k * (base.rx + tilt.rx - S.rx) - c * S.vx) * dt;
+        S.vy += (k * (base.ry + tilt.ry - S.ry) - c * S.vy) * dt;
+        S.rx += S.vx * dt;
+        S.ry += S.vy * dt;
+      }
     }
-    S.vox += (18 * (T.ox - S.ox) - 6 * S.vox) * dt;
-    S.voy += (18 * (T.oy - S.oy) - 6 * S.voy) * dt;
+    S.vox += (18 * (tilt.ox - S.ox) - 6 * S.vox) * dt;
+    S.voy += (18 * (tilt.oy - S.oy) - 6 * S.voy) * dt;
     S.ox += S.vox * dt;
     S.oy += S.voy * dt;
     const target = clamp(
-      0.06 + 1.5 * (Math.abs(S.rx) + Math.abs(S.ry)) + 0.06 * (Math.abs(S.vx) + Math.abs(S.vy)) + 3 * (Math.abs(S.ox) + Math.abs(S.oy)),
+      0.06 +
+        1.5 * (Math.abs(wrap(S.rx)) + Math.abs(wrap(S.ry))) +
+        0.06 * (Math.abs(S.vx) + Math.abs(S.vy)) +
+        3 * (Math.abs(S.ox) + Math.abs(S.oy)),
       0.06,
       1
     );
     S.power += (target - S.power) * Math.min(1, dt * 8);
-    return (
+    const settled =
       !dragging &&
+      !coasting &&
+      !spin &&
       Math.abs(S.vx) + Math.abs(S.vy) < 0.003 &&
-      Math.abs(S.rx - T.rx) + Math.abs(S.ry - T.ry) < 0.0015 &&
+      Math.abs(S.rx - base.rx - tilt.rx) + Math.abs(S.ry - base.ry - tilt.ry) < 0.0015 &&
       Math.abs(S.vox) + Math.abs(S.voy) < 0.002 &&
-      Math.abs(target - S.power) < 0.003
-    );
+      Math.abs(target - S.power) < 0.003;
+    if (settled) {
+      // forget the full turns so the numbers stay small
+      S.rx -= base.rx;
+      S.ry -= base.ry;
+      base.rx = 0;
+      base.ry = 0;
+    }
+    return settled;
   };
 
   const draw = () => {
     if (!bgReady) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const rz = S.ry * 0.06;
+    const rz = Math.sin(S.ry) * 0.05;
     const m = rotation(S.rx, S.ry, rz);
     const scale = logoPx * dpr;
     const cx = canvas.width / 2;
@@ -530,7 +599,7 @@
     if (!running) return;
     const dt = Math.min(1 / 30, Math.max(0.001, (now - lastT) / 1000 || 0.016));
     lastT = now;
-    const settled = step(dt);
+    const settled = step(dt, now);
     draw();
     if (settled || !visible || document.hidden) {
       running = false;
