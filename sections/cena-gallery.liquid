@@ -1,5 +1,5 @@
 {%- comment -%}
-  GALLERY page (templates/page.gallery.json): the brand's camera roll on black. The photos are added on the Gallery
+  GALLERY page (templates/page.gallery.json): the brand's camera roll, black on white like the rest of the site. The photos are added on the Gallery
   page itself (Online Store > Pages > Gallery > Metafields). The same grid opens on the password page.
 {%- endcomment -%}
 {%- liquid
@@ -10,13 +10,13 @@
 -%}
 <div class="cena-gallery-page">
   <h1 class="cena-gallery-page__title">{{ section.settings.title }}</h1>
-  {% render 'cena-gallery-grid', source: source %}
+  {% render 'cena-gallery-grid', source: source, theme: 'light' %}
 </div>
 
 {% stylesheet %}
   .cena-gallery-page {
-    background: #000;
-    color: #fff;
+    background: #fff;
+    color: #000;
     padding: 32px 16px 64px;
   }
 
@@ -34,7 +34,7 @@
     font-weight: 600;
     letter-spacing: 0.3em;
     text-transform: uppercase;
-    color: #fff;
+    color: #000;
   }
 {% endstylesheet %}
 
