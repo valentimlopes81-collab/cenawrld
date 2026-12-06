@@ -1,0 +1,54 @@
+{%- comment -%}
+  GALLERY page (templates/page.gallery.json): the brand's camera roll on black. The photos are added on the Gallery
+  page itself (Online Store > Pages > Gallery > Metafields). The same grid opens on the password page.
+{%- endcomment -%}
+{%- liquid
+  assign source = page
+  if source == blank or source.metafields.custom == blank
+    assign source = pages['gallery']
+  endif
+-%}
+<div class="cena-gallery-page">
+  <h1 class="cena-gallery-page__title">{{ section.settings.title }}</h1>
+  {% render 'cena-gallery-grid', source: source %}
+</div>
+
+{% stylesheet %}
+  .cena-gallery-page {
+    background: #000;
+    color: #fff;
+    padding: 32px 16px 64px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .cena-gallery-page {
+      padding: 48px 32px 96px;
+    }
+  }
+
+  .cena-gallery-page__title {
+    margin: 0 0 40px;
+    text-align: center;
+    font-family: var(--font-body--family, sans-serif);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Gallery",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Title",
+      "default": "GALLERY"
+    }
+  ],
+  "presets": [{ "name": "Gallery" }]
+}
+{% endschema %}

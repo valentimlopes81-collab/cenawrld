@@ -1,0 +1,140 @@
+{%- doc -%}
+  The brand's camera roll, split in EVENTS / COMMUNITY / BTS. Each group is a small title on a thin line, followed by
+  the photos in their own shape (masonry columns).
+  The photos come from the Gallery page's metafields (Settings > Custom data > Pages, type "List of files"):
+  custom.gallery_events, custom.gallery_community, custom.gallery_bts. Videos are shown too (muted, looping).
+
+  @param {page} source - The page that holds the photos (the Gallery page)
+
+  @example
+  {% render 'cena-gallery-grid', source: pages['gallery'] %}
+{%- enddoc -%}
+
+{%- liquid
+  assign groups = 'EVENTS:gallery_events,COMMUNITY:gallery_community,BTS:gallery_bts' | split: ','
+  assign shown = 0
+-%}
+<div class="cena-gallery">
+  {%- for group in groups -%}
+    {%- liquid
+      assign parts = group | split: ':'
+      assign title = parts[0]
+      assign key = parts[1]
+      assign files = source.metafields.custom[key].value
+    -%}
+    {%- if files != blank and files.size > 0 -%}
+      {%- assign shown = shown | plus: 1 -%}
+      <section
+        class="cena-gallery__group"
+        aria-label="{{ title }}"
+      >
+        <h2 class="cena-gallery__head">
+          <span>{{ title }}</span>
+        </h2>
+        <div class="cena-gallery__grid">
+          {%- for file in files -%}
+            <figure class="cena-gallery__item">
+              {%- if file.media_type == 'video' -%}
+                {{ file | video_tag: autoplay: true, loop: true, muted: true, playsinline: true, controls: false, preload: 'none' }}
+              {%- else -%}
+                {%- liquid
+                  assign img_source = file
+                  if file.media_type != 'image' and file.preview_image
+                    assign img_source = file.preview_image
+                  endif
+                -%}
+                {{
+                  img_source
+                  | image_url: width: 1200
+                  | image_tag:
+                    loading: 'lazy',
+                    widths: '400, 600, 800, 1200',
+                    sizes: '(min-width: 1100px) 25vw, (min-width: 750px) 33vw, 50vw',
+                    alt: file.alt
+                }}
+              {%- endif -%}
+            </figure>
+          {%- endfor -%}
+        </div>
+      </section>
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if shown == 0 -%}
+    <p class="cena-gallery__empty">COMING SOON</p>
+  {%- endif -%}
+</div>
+
+{% stylesheet %}
+  .cena-gallery {
+    color: #fff;
+    font-family: var(--font-body--family, sans-serif);
+  }
+
+  .cena-gallery__group + .cena-gallery__group {
+    margin-top: 56px;
+  }
+
+  .cena-gallery__head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 16px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .cena-gallery__head::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgb(255 255 255 / 0.45);
+  }
+
+  .cena-gallery__grid {
+    column-count: 2;
+    column-gap: 6px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .cena-gallery__grid {
+      column-count: 3;
+      column-gap: 8px;
+    }
+  }
+
+  @media screen and (min-width: 1100px) {
+    .cena-gallery__grid {
+      column-count: 4;
+    }
+  }
+
+  .cena-gallery__item {
+    break-inside: avoid;
+    margin: 0 0 6px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .cena-gallery__item {
+      margin-bottom: 8px;
+    }
+  }
+
+  .cena-gallery__item :is(img, video) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .cena-gallery__empty {
+    margin: 0;
+    padding: 80px 0;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    opacity: 0.7;
+  }
+{% endstylesheet %}
