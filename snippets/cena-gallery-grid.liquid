@@ -16,7 +16,7 @@
   assign groups = 'EVENTS:gallery_events,COMMUNITY:gallery_community,BTS:gallery_bts' | split: ','
   # photos shipped with the theme (assets/gallery-<group>-N.jpg + a light -sm.jpg for the grid), shown after the
   # ones added on the Gallery page
-  assign theme_photos_events = 'gallery-events-1,gallery-events-2,gallery-events-3,gallery-events-4,gallery-events-5' | split: ','
+  assign theme_photos_community = 'gallery-community-1,gallery-community-2,gallery-community-3,gallery-community-4,gallery-community-5' | split: ','
   assign no_photos = '' | split: ','
   assign shown = 0
   assign theme = theme | default: 'dark'
@@ -29,8 +29,8 @@
       assign key = parts[1]
       assign files = source.metafields.custom[key].value
       assign theme_photos = no_photos
-      if key == 'gallery_events'
-        assign theme_photos = theme_photos_events
+      if key == 'gallery_community'
+        assign theme_photos = theme_photos_community
       endif
       assign file_count = 0
       if files != blank
