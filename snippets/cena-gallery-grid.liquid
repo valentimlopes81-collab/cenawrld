@@ -14,6 +14,10 @@
 
 {%- liquid
   assign groups = 'EVENTS:gallery_events,COMMUNITY:gallery_community,BTS:gallery_bts' | split: ','
+  # photos shipped with the theme (assets/gallery-<group>-N.jpg + a light -sm.jpg for the grid), shown after the
+  # ones added on the Gallery page
+  assign theme_photos_events = 'gallery-events-1,gallery-events-2,gallery-events-3,gallery-events-4,gallery-events-5' | split: ','
+  assign no_photos = '' | split: ','
   assign shown = 0
   assign theme = theme | default: 'dark'
 -%}
@@ -24,8 +28,16 @@
       assign title = parts[0]
       assign key = parts[1]
       assign files = source.metafields.custom[key].value
+      assign theme_photos = no_photos
+      if key == 'gallery_events'
+        assign theme_photos = theme_photos_events
+      endif
+      assign file_count = 0
+      if files != blank
+        assign file_count = files.size
+      endif
     -%}
-    {%- if files != blank and files.size > 0 -%}
+    {%- if file_count > 0 or theme_photos.size > 0 -%}
       {%- assign shown = shown | plus: 1 -%}
       <section
         class="cena-gallery__group"
@@ -70,6 +82,35 @@
                   }}
                 </button>
               {%- endif -%}
+            </figure>
+          {%- endfor -%}
+          {%- for photo in theme_photos -%}
+            {%- liquid
+              assign photo_full = photo | append: '.jpg' | asset_url
+              assign photo_small = photo | append: '-sm.jpg' | asset_url
+              assign photo_loading = 'lazy'
+              assign photo_index = file_count | plus: forloop.index
+              if shown == 1 and photo_index <= 8
+                assign photo_loading = 'eager'
+              endif
+            -%}
+            <figure class="cena-gallery__item">
+              <button
+                type="button"
+                class="cena-gallery__open"
+                data-srcset="{{ photo_small }} 800w, {{ photo_full }} 2000w"
+                aria-label="{{ title }}"
+              >
+                <img
+                  src="{{ photo_small }}"
+                  srcset="{{ photo_small }} 800w, {{ photo_full }} 2000w"
+                  sizes="(min-width: 1100px) 25vw, (min-width: 750px) 33vw, 50vw"
+                  width="800"
+                  height="533"
+                  loading="{{ photo_loading }}"
+                  alt=""
+                >
+              </button>
             </figure>
           {%- endfor -%}
         </div>
