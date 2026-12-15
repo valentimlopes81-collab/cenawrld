@@ -1,0 +1,151 @@
+{%- comment -%}
+  CENA - Shopify order confirmation email (black, English).
+  Where: Shopify admin > Settings > Notifications > Customer notifications > Order confirmation > Edit code.
+  Replace everything in the "Email body (HTML)" box with this file and save. Subject suggestion:
+    Order {{ order_name }} confirmed - CENA
+  Uses Shopify's own notification variables, so it works for every order (no Klaviyo needed).
+{%- endcomment -%}
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="supported-color-schemes" content="dark light" />
+  <title>Order {{ order_name }} confirmed</title>
+  <style type="text/css">
+    body { margin: 0; padding: 0; background: #000000; }
+    img { border: 0; display: block; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+    a { text-decoration: none; }
+    @media only screen and (max-width: 620px) {
+      .wrap { width: 100% !important; }
+      .pad { padding-left: 20px !important; padding-right: 20px !important; }
+      .h1 { font-size: 34px !important; line-height: 38px !important; }
+      .thumb { width: 64px !important; }
+      .thumb img { width: 64px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#000000;">
+{%- assign font = "'Helvetica Neue',Helvetica,Arial,sans-serif" -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#000000;">
+  <tr><td align="center" style="padding:24px 10px;">
+
+    <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#000000;">
+
+      <!-- Logo -->
+      <tr><td align="center" style="padding:8px 0 28px;">
+        <a href="{{ shop.url }}"><img src="https://cdn.klaviyomail.com/company/TiTvcE/images/0b4c76d1-fd73-4475-9a79-f0e34c704e9e.png" alt="CENA" width="120" style="width:120px;height:auto;margin:0 auto;" /></a>
+      </td></tr>
+
+      <!-- Title -->
+      <tr><td class="pad" align="center" style="padding:0 40px;">
+        <h1 class="h1" style="margin:0 0 12px;font-family:{{ font }};font-size:44px;line-height:46px;font-weight:800;letter-spacing:-1px;color:#ffffff;text-transform:uppercase;">Order received</h1>
+        <p style="margin:0 0 6px;font-family:{{ font }};font-size:15px;line-height:22px;color:#bdbdbd;">Thank you{% if customer.first_name != blank %}, {{ customer.first_name }}{% endif %}. We're getting your pieces ready.</p>
+        <p style="margin:0 0 28px;font-family:{{ font }};font-size:12px;line-height:18px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Order {{ order_name }}</p>
+      </td></tr>
+
+      <!-- Button -->
+      {%- if order_status_url != blank -%}
+      <tr><td align="center" style="padding:0 0 36px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td align="center" style="background:#ffffff;">
+            <a href="{{ order_status_url }}" style="display:inline-block;padding:15px 34px;font-family:{{ font }};font-size:13px;font-weight:700;letter-spacing:2px;color:#000000;text-transform:uppercase;">View your order</a>
+          </td>
+        </tr></table>
+      </td></tr>
+      {%- endif -%}
+
+      <!-- Pieces -->
+      <tr><td class="pad" style="padding:0 40px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #2a2a2a;">
+          {%- for line in subtotal_line_items -%}
+          <tr>
+            <td class="thumb" width="84" valign="top" style="width:84px;padding:18px 16px 18px 0;">
+              {%- if line.image -%}
+                <img src="{{ line.image | img_url: '240x' }}" alt="{{ line.title | escape }}" width="84" style="width:84px;height:auto;background:#ffffff;" />
+              {%- endif -%}
+            </td>
+            <td valign="top" style="padding:18px 0;font-family:{{ font }};">
+              <p style="margin:0 0 4px;font-size:14px;line-height:19px;font-weight:700;color:#ffffff;text-transform:uppercase;">{{ line.product.title | default: line.title }}</p>
+              {%- if line.variant.title != blank and line.variant.title != 'Default Title' -%}
+                <p style="margin:0 0 4px;font-size:13px;line-height:18px;color:#9a9a9a;">Size {{ line.variant.title }}</p>
+              {%- endif -%}
+              <p style="margin:0;font-size:13px;line-height:18px;color:#9a9a9a;">Qty {{ line.quantity }}</p>
+            </td>
+            <td valign="top" align="right" style="padding:18px 0;font-family:{{ font }};font-size:14px;line-height:19px;color:#ffffff;white-space:nowrap;">
+              {%- if line.original_line_price > line.final_line_price -%}
+                <span style="color:#7a7a7a;text-decoration:line-through;">{{ line.original_line_price | money }}</span><br />
+              {%- endif -%}
+              {{ line.final_line_price | money }}
+            </td>
+          </tr>
+          <tr><td colspan="3" style="border-bottom:1px solid #2a2a2a;font-size:0;line-height:0;">&nbsp;</td></tr>
+          {%- endfor -%}
+        </table>
+      </td></tr>
+
+      <!-- Totals -->
+      <tr><td class="pad" style="padding:18px 40px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:{{ font }};font-size:14px;line-height:20px;color:#bdbdbd;">
+          <tr>
+            <td style="padding:4px 0;">Subtotal</td>
+            <td align="right" style="padding:4px 0;color:#ffffff;">{{ subtotal_price | money }}</td>
+          </tr>
+          {%- if discounts_amount > 0 -%}
+          <tr>
+            <td style="padding:4px 0;">Discount{% if discounts.first.code != blank %} ({{ discounts.first.code }}){% endif %}</td>
+            <td align="right" style="padding:4px 0;color:#ffffff;">-{{ discounts_amount | money }}</td>
+          </tr>
+          {%- endif -%}
+          {%- if requires_shipping -%}
+          <tr>
+            <td style="padding:4px 0;">Shipping{% if shipping_method.title != blank %} · {{ shipping_method.title }}{% endif %}</td>
+            <td align="right" style="padding:4px 0;color:#ffffff;">{% if shipping_price > 0 %}{{ shipping_price | money }}{% else %}Free{% endif %}</td>
+          </tr>
+          {%- endif -%}
+          <tr>
+            <td style="padding:14px 0 4px;border-top:1px solid #2a2a2a;font-size:15px;font-weight:700;color:#ffffff;text-transform:uppercase;letter-spacing:1px;">Total</td>
+            <td align="right" style="padding:14px 0 4px;border-top:1px solid #2a2a2a;font-size:18px;font-weight:700;color:#ffffff;">{{ total_price | money_with_currency }}</td>
+          </tr>
+          {%- if total_tax > 0 -%}
+          <tr>
+            <td colspan="2" align="right" style="padding:0 0 4px;font-size:12px;color:#7a7a7a;">Including {{ total_tax | money }} VAT</td>
+          </tr>
+          {%- endif -%}
+        </table>
+      </td></tr>
+
+      <!-- Shipping address -->
+      {%- if requires_shipping and shipping_address -%}
+      <tr><td class="pad" style="padding:32px 40px 0;">
+        <p style="margin:0 0 8px;font-family:{{ font }};font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Shipping to</p>
+        <p style="margin:0;font-family:{{ font }};font-size:14px;line-height:21px;color:#ffffff;">{{ shipping_address | format_address }}</p>
+      </td></tr>
+      {%- endif -%}
+
+      <!-- Note -->
+      <tr><td class="pad" align="center" style="padding:40px 40px 0;">
+        <p style="margin:0 0 6px;font-family:{{ font }};font-size:14px;line-height:21px;color:#bdbdbd;">We'll email you again as soon as your order ships, with the tracking link.</p>
+        <p style="margin:0;font-family:{{ font }};font-size:13px;line-height:20px;color:#8a8a8a;">Questions? Just reply to this email or write to <a href="mailto:{{ shop.email }}" style="color:#ffffff;text-decoration:underline;">{{ shop.email }}</a>.</p>
+      </td></tr>
+
+      <!-- Sign-off -->
+      <tr><td align="center" style="padding:40px 0 8px;">
+        <p style="margin:0;font-family:{{ font }};font-size:12px;line-height:18px;font-weight:700;letter-spacing:3px;color:#ffffff;text-transform:uppercase;">Feeding the streets</p>
+      </td></tr>
+      <tr><td align="center" style="padding:14px 0 0;">
+        <a href="https://www.instagram.com/cena.wrld" style="font-family:{{ font }};font-size:12px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Instagram</a>
+        <span style="font-family:{{ font }};font-size:12px;color:#444444;">&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+        <a href="{{ shop.url }}" style="font-family:{{ font }};font-size:12px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">cenawrld.com</a>
+      </td></tr>
+      <tr><td align="center" style="padding:24px 0 8px;">
+        <p style="margin:0;font-family:{{ font }};font-size:11px;line-height:16px;color:#555555;">CENA® ALL RIGHTS RESERVED</p>
+      </td></tr>
+
+    </table>
+
+  </td></tr>
+</table>
+</body>
+</html>
