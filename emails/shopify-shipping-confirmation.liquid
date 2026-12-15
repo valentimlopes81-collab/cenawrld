@@ -1,0 +1,145 @@
+{%- comment -%}
+  CENA - Shopify shipping confirmation email (black, English; white with a black logo in email apps set to light mode).
+  Where: Shopify admin > Settings > Notifications > Customer notifications > Shipping confirmation > Edit code.
+  Replace everything in the "Email body (HTML)" box with this file and save. Subject suggestion:
+    Your CENA order {{ order_name }} is on its way
+{%- endcomment -%}
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="supported-color-schemes" content="dark light" />
+  <title>Order {{ order_name }} is on its way</title>
+  <style type="text/css">
+    body { margin: 0; padding: 0; background: #000000; }
+    img { border: 0; display: block; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+    a { text-decoration: none; }
+    /* email apps in light mode (Apple Mail, iOS Mail, Outlook for Mac...): white background, black text, black logo.
+       Apps that don't support this (Gmail) keep the black version. */
+    @media (prefers-color-scheme: light) {
+      .bg { background: #ffffff !important; }
+      .t1 { color: #000000 !important; }
+      .t2 { color: #444444 !important; }
+      .t3 { color: #6b6b6b !important; }
+      .line { border-color: #e2e2e2 !important; }
+      .btn { background: #000000 !important; }
+      .btn a { color: #ffffff !important; }
+      .logo { filter: invert(1) !important; }
+    }
+    @media only screen and (max-width: 620px) {
+      .wrap { width: 100% !important; }
+      .pad { padding-left: 20px !important; padding-right: 20px !important; }
+      .h1 { font-size: 34px !important; line-height: 38px !important; }
+      .thumb { width: 64px !important; }
+      .thumb img { width: 64px !important; }
+    }
+  </style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#000000;">
+{%- assign font = "'Helvetica Neue',Helvetica,Arial,sans-serif" -%}
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="background:#000000;">
+  <tr><td align="center" style="padding:24px 10px;">
+
+    <table role="presentation" class="wrap bg" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="width:600px;max-width:600px;background:#000000;">
+
+      <!-- Logo -->
+      <tr><td align="center" style="padding:8px 0 28px;">
+        <a href="{{ shop.url }}"><img src="https://cdn.klaviyomail.com/company/TiTvcE/images/0b4c76d1-fd73-4475-9a79-f0e34c704e9e.png" class="logo" alt="CENA" width="120" style="width:120px;height:auto;margin:0 auto;" /></a>
+      </td></tr>
+
+      <!-- Title -->
+      <tr><td class="pad" align="center" style="padding:0 40px;">
+        <h1 class="t1 h1" style="margin:0 0 12px;font-family:{{ font }};font-size:44px;line-height:46px;font-weight:800;letter-spacing:-1px;color:#ffffff;text-transform:uppercase;">On its way</h1>
+        <p class="t2" style="margin:0 0 6px;font-family:{{ font }};font-size:15px;line-height:22px;color:#bdbdbd;">{% if customer.first_name != blank %}{{ customer.first_name }}, your{% else %}Your{% endif %} CENA pieces have left the building.</p>
+        <p class="t3" style="margin:0 0 28px;font-family:{{ font }};font-size:12px;line-height:18px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Order {{ order_name }}</p>
+      </td></tr>
+
+      <!-- Tracking button (falls back to the order page when there is no tracking link) -->
+      {%- assign track_url = fulfillment.tracking_url | default: fulfillment.tracking_urls.first -%}
+      {%- if track_url == blank -%}{%- assign track_url = order_status_url -%}{%- endif -%}
+      {%- if track_url != blank -%}
+      <tr><td align="center" style="padding:0 0 14px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td class="btn" align="center" bgcolor="#ffffff" style="background:#ffffff;">
+            <a href="{{ track_url }}" style="display:inline-block;padding:15px 34px;font-family:{{ font }};font-size:13px;font-weight:700;letter-spacing:2px;color:#000000;text-transform:uppercase;">Track your order</a>
+          </td>
+        </tr></table>
+      </td></tr>
+      {%- endif -%}
+      {%- if fulfillment.tracking_numbers.size > 0 -%}
+      <tr><td class="pad" align="center" style="padding:0 40px 8px;">
+        <p class="t3" style="margin:0;font-family:{{ font }};font-size:12px;line-height:18px;letter-spacing:1px;color:#8a8a8a;">
+          {%- if fulfillment.tracking_company != blank -%}{{ fulfillment.tracking_company }}&nbsp;·&nbsp;{%- endif -%}
+          Tracking number:
+          {%- for number in fulfillment.tracking_numbers %}
+            {%- assign number_url = fulfillment.tracking_urls[forloop.index0] -%}
+            {%- if number_url != blank %} <a class="t1" href="{{ number_url }}" style="color:#ffffff;text-decoration:underline;">{{ number }}</a>{% else %} {{ number }}{% endif -%}{%- unless forloop.last -%},{%- endunless -%}
+          {%- endfor %}
+        </p>
+      </td></tr>
+      {%- endif -%}
+      {%- if order_status_url != blank -%}
+      <tr><td align="center" style="padding:6px 0 36px;">
+        <a class="t1" href="{{ order_status_url }}" style="font-family:{{ font }};font-size:12px;letter-spacing:2px;color:#ffffff;text-decoration:underline;text-transform:uppercase;">View your order</a>
+      </td></tr>
+      {%- endif -%}
+
+      <!-- Pieces in this shipment -->
+      <tr><td class="pad" style="padding:0 40px;">
+        <p class="t3" style="margin:0 0 10px;font-family:{{ font }};font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">In this shipment</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="line" style="border-top:1px solid #2a2a2a;">
+          {%- for line in fulfillment.fulfillment_line_items -%}
+          <tr>
+            <td class="thumb" width="84" valign="top" style="width:84px;padding:18px 16px 18px 0;">
+              {%- if line.line_item.image -%}
+                <img src="{{ line.line_item.image | img_url: '240x' }}" alt="{{ line.line_item.title | escape }}" width="84" style="width:84px;height:auto;background:#ffffff;" />
+              {%- endif -%}
+            </td>
+            <td valign="top" style="padding:18px 0;font-family:{{ font }};">
+              <p class="t1" style="margin:0 0 4px;font-size:14px;line-height:19px;font-weight:700;color:#ffffff;text-transform:uppercase;">{{ line.line_item.product.title | default: line.line_item.title }}</p>
+              {%- if line.line_item.variant.title != blank and line.line_item.variant.title != 'Default Title' -%}
+                <p class="t3" style="margin:0 0 4px;font-size:13px;line-height:18px;color:#9a9a9a;">Size {{ line.line_item.variant.title }}</p>
+              {%- endif -%}
+              <p class="t3" style="margin:0;font-size:13px;line-height:18px;color:#9a9a9a;">Qty {{ line.quantity }}</p>
+            </td>
+          </tr>
+          <tr><td colspan="2" class="line" style="border-bottom:1px solid #2a2a2a;font-size:0;line-height:0;">&nbsp;</td></tr>
+          {%- endfor -%}
+        </table>
+      </td></tr>
+
+      <!-- Shipping address -->
+      {%- if shipping_address -%}
+      <tr><td class="pad" style="padding:32px 40px 0;">
+        <p class="t3" style="margin:0 0 8px;font-family:{{ font }};font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Shipping to</p>
+        <p class="t1" style="margin:0;font-family:{{ font }};font-size:14px;line-height:21px;color:#ffffff;">{{ shipping_address | format_address }}</p>
+      </td></tr>
+      {%- endif -%}
+
+      <!-- Note -->
+      <tr><td class="pad" align="center" style="padding:40px 40px 0;">
+        <p class="t2" style="margin:0 0 6px;font-family:{{ font }};font-size:14px;line-height:21px;color:#bdbdbd;">Tracking can take up to 24 hours to show the first update.</p>
+        <p class="t3" style="margin:0;font-family:{{ font }};font-size:13px;line-height:20px;color:#8a8a8a;">Questions? Just reply to this email or write to <a class="t1" href="mailto:{{ shop.email }}" style="color:#ffffff;text-decoration:underline;">{{ shop.email }}</a>.</p>
+      </td></tr>
+
+      <!-- Sign-off -->
+      <tr><td align="center" style="padding:40px 0 8px;">
+        <p class="t1" style="margin:0;font-family:{{ font }};font-size:12px;line-height:18px;font-weight:700;letter-spacing:3px;color:#ffffff;text-transform:uppercase;">Feeding the streets</p>
+      </td></tr>
+      <tr><td align="center" style="padding:14px 0 0;">
+        <a class="t3" href="https://www.instagram.com/cena.wrld" style="font-family:{{ font }};font-size:12px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">Instagram</a>
+        <span class="t3" style="font-family:{{ font }};font-size:12px;color:#444444;">&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+        <a class="t3" href="{{ shop.url }}" style="font-family:{{ font }};font-size:12px;letter-spacing:2px;color:#8a8a8a;text-transform:uppercase;">cenawrld.com</a>
+      </td></tr>
+      <tr><td align="center" style="padding:24px 0 8px;">
+        <p class="t3" style="margin:0;font-family:{{ font }};font-size:11px;line-height:16px;color:#555555;">CENA® ALL RIGHTS RESERVED</p>
+      </td></tr>
+
+    </table>
+
+  </td></tr>
+</table>
+</body>
+</html>
